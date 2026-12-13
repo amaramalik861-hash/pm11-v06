@@ -1,10 +1,4 @@
--- ПМ.11 · Вариант 06 «Магазин школьной формы» · проверяемый перенос из stg_таблиц
--- Подтверждённые исправления своего набора.
--- Диагностика связей (stg_stock без модели в stg_products, см. 09_checks_walkthrough.sql)
--- для variant-06 вернула пустой результат: несовпадений названий, неразрывных пробелов
--- и сокращённых названий нет. Поэтому исправлений перед переносом не выполняется,
--- исходные CSV не изменяются, import_issue после принятого импорта пуст.
--- Готовый помощник проверки и переноса.
+-- Магазин школьной формы · 06. Основа — материалы УП ПМ.11, разделы М.6–М.17.
 DELIMITER //
 CREATE OR REPLACE PROCEDURE import_checked()
 BEGIN
@@ -75,6 +69,22 @@ BEGIN
  INSERT INTO import_issue(source_file,source_row,issue_code,reason)
  SELECT s.source_file,s.source_row,'text_bytes','Описание или состав превышает размер TEXT'
  FROM stg_products s WHERE OCTET_LENGTH(description)>65535 OR OCTET_LENGTH(composition)>65535;
+ -- Сверка полноты поставки 06. Строка 1 обозначает файл в целом.
+ INSERT INTO import_issue(source_file,source_row,issue_code,reason)
+ SELECT 'products.csv',1,'batch_size','Неверное число или нумерация записей (ожидается 5)'
+ FROM stg_products HAVING COUNT(*)>0 AND (COUNT(*)<>5 OR MIN(source_row)<>2 OR MAX(source_row)<>6);
+ INSERT INTO import_issue(source_file,source_row,issue_code,reason)
+ SELECT 'sizes.csv',1,'batch_size','Неверное число или нумерация записей (ожидается 2)'
+ FROM stg_sizes HAVING COUNT(*)>0 AND (COUNT(*)<>2 OR MIN(source_row)<>2 OR MAX(source_row)<>3);
+ INSERT INTO import_issue(source_file,source_row,issue_code,reason)
+ SELECT 'stock.csv',1,'batch_size','Неверное число или нумерация записей (ожидается 10)'
+ FROM stg_stock HAVING COUNT(*)>0 AND (COUNT(*)<>10 OR MIN(source_row)<>2 OR MAX(source_row)<>11);
+ INSERT INTO import_issue(source_file,source_row,issue_code,reason)
+ SELECT 'users.csv',1,'batch_size','Неверное число или нумерация записей (ожидается 2)'
+ FROM stg_users HAVING COUNT(*)>0 AND (COUNT(*)<>2 OR MIN(source_row)<>2 OR MAX(source_row)<>3);
+ INSERT INTO import_issue(source_file,source_row,issue_code,reason)
+ SELECT 'orders.csv',1,'batch_size','Неверное число или нумерация записей (ожидается 1)'
+ FROM stg_orders HAVING COUNT(*)>0 AND (COUNT(*)<>1 OR MIN(source_row)<>2 OR MAX(source_row)<>2);
  IF EXISTS(SELECT 1 FROM import_issue WHERE disposition='отклонено') THEN
   SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Import rejected: read import_issue, correct staging, call import_checked again';
  END IF;
@@ -119,6 +129,10 @@ JOIN stock_item s ON s.product_id=p.product_id AND s.size_id=z.size_id;
  (SELECT COUNT(*) FROM order_line)<>(SELECT COUNT(*) FROM stg_orders) OR
  (SELECT COUNT(*) FROM sales_order)<>(SELECT COUNT(DISTINCT order_id) FROM stg_orders) THEN
  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Row count mismatch; target transaction rolled back';
+ END IF;
+ IF (SELECT SUM(available) FROM stock_item)<>(SELECT SUM(CAST(available AS SIGNED)) FROM stg_stock)
+ OR (SELECT SUM(quantity*unit_price) FROM order_line)<>(SELECT SUM(CAST(quantity AS SIGNED)*CAST(unit_price AS DECIMAL(12,2))) FROM stg_orders) THEN
+ SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Totals mismatch';
  END IF;
  COMMIT;
 END//

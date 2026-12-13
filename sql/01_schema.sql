@@ -1,25 +1,25 @@
--- ПМ.11 · Вариант 06 «Магазин школьной формы» · БД pm11_v06 (utf8mb4_bin)
+-- Магазин школьной формы · 06. Основа — материалы УП ПМ.11, разделы М.6–М.17.
 -- === Справочники и третья нормальная форма
 CREATE TABLE category (
  category_id BIGINT PRIMARY KEY AUTO_INCREMENT,
  name VARCHAR(120) NOT NULL UNIQUE CHECK (TRIM(name)<>'')
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 CREATE TABLE subcategory (
  subcategory_id BIGINT PRIMARY KEY AUTO_INCREMENT,
  category_id BIGINT NOT NULL,
  name VARCHAR(120) NOT NULL,
  UNIQUE(category_id,name),
  FOREIGN KEY(category_id) REFERENCES category(category_id) ON DELETE RESTRICT
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 CREATE TABLE manufacturer (
  manufacturer_id BIGINT PRIMARY KEY AUTO_INCREMENT,
  name VARCHAR(120) NOT NULL UNIQUE
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 CREATE TABLE size (
  size_id BIGINT PRIMARY KEY AUTO_INCREMENT,
  label VARCHAR(30) NOT NULL UNIQUE
-) ENGINE=InnoDB;
--- === Модель формы и сочетание модели с ростовкой (маркировкой)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+-- === Товар и сочетание модели с размером
 CREATE TABLE product (
  product_id BIGINT PRIMARY KEY AUTO_INCREMENT,
  subcategory_id BIGINT NOT NULL,
@@ -32,21 +32,21 @@ CREATE TABLE product (
  UNIQUE(name,manufacturer_id),
  FOREIGN KEY(subcategory_id) REFERENCES subcategory(subcategory_id) ON DELETE RESTRICT,
  FOREIGN KEY(manufacturer_id) REFERENCES manufacturer(manufacturer_id) ON DELETE RESTRICT
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 CREATE TABLE stock_item (
  item_id BIGINT PRIMARY KEY AUTO_INCREMENT,
  product_id BIGINT NOT NULL,
  size_id BIGINT NOT NULL,
  available INT NOT NULL CHECK(available>=0),
- UNIQUE(product_id,size_id),
- FOREIGN KEY(product_id) REFERENCES product(product_id) ON DELETE RESTRICT,
- FOREIGN KEY(size_id) REFERENCES size(size_id) ON DELETE RESTRICT
-) ENGINE=InnoDB;
+ UNIQUE KEY uq_model_size(product_id,size_id),
+ CONSTRAINT fk_model FOREIGN KEY(product_id) REFERENCES product(product_id) ON DELETE RESTRICT,
+ CONSTRAINT fk_size FOREIGN KEY(size_id) REFERENCES size(size_id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 -- === Клиент, заголовок заказа и исторические строки
 CREATE TABLE app_role (
  role_id BIGINT PRIMARY KEY AUTO_INCREMENT,
  name VARCHAR(80) NOT NULL UNIQUE
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 CREATE TABLE customer (
  customer_id BIGINT PRIMARY KEY AUTO_INCREMENT,
  login VARCHAR(80) NOT NULL UNIQUE,
@@ -55,13 +55,13 @@ CREATE TABLE customer (
  patronymic VARCHAR(80) NOT NULL DEFAULT '',
  role_id BIGINT NOT NULL,
  FOREIGN KEY(role_id) REFERENCES app_role(role_id) ON DELETE RESTRICT
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 CREATE TABLE sales_order (
  order_id BIGINT PRIMARY KEY AUTO_INCREMENT,
  customer_id BIGINT NOT NULL,
  ordered_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
  FOREIGN KEY(customer_id) REFERENCES customer(customer_id) ON DELETE RESTRICT
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 CREATE TABLE order_line (
  order_id BIGINT NOT NULL,
  item_id BIGINT NOT NULL,
@@ -70,4 +70,4 @@ CREATE TABLE order_line (
  PRIMARY KEY(order_id,item_id),
  FOREIGN KEY(order_id) REFERENCES sales_order(order_id) ON DELETE CASCADE,
  FOREIGN KEY(item_id) REFERENCES stock_item(item_id) ON DELETE RESTRICT
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
