@@ -1,36 +1,51 @@
-# Карта источников · вариант 06 «Магазин школьной формы»
+# Карта источников. Вариант 06
 
-Для индивидуальной работы используются только файлы `data/variant-06`. Преобразование XLSX → CSV для варианта уже выполнено в выданном комплекте; CSV в UTF-8, разделитель — запятая, обрамление — двойные кавычки, первая строка — заголовок. `source_row=2` — первая запись после заголовка.
+Рабочий набор — пять CSV из data/variant-06. Порядок полей сохранён. Каждый исходный столбец сначала попадает в одноимённое поле TEXT таблицы stg_*. Все номера ниже относятся к записям с учётом заголовка. Нумерацию ведёт AUTO_INCREMENT с 2. Внешние кавычки вокруг описания с запятой снимает CSV-парсер.
 
-## Подстановки «образец → свой вариант»
+## Соответствие исходной карты и полей варианта
 
-| В образце | В варианте 06 | Где используется |
-| --- | --- | --- |
-| Магазин «Пара» | Магазин школьной формы | отчёт, README |
-| pm11_demo_visual | pm11_v06 (рабочая), pm11_check_v06 (проверочная), pm11_restore_v06 (развёртывание) | phpMyAdmin |
-| data/demo | data/variant-06 | импорт CSV |
-| expected.json | context.json | контрольные значения |
-| Маркировки и названия образца | ростовки 140/146; «Жакет школьный», «Жилет школьный» и их варианты; «Учебная фабрика» | stg_таблицы, каталог |
-| 31, 35, 92, 20, 10, 30; 1274; 341770.00 | 5, 2, 10, 2, 1, 1; 19; 106.00 | checks/control.json |
+Названия XLSX и листов указывают на происхождение формата из учебного образца. Для импорта варианта используются только CSV. У каждого XLSX имя листа совпадает с именем файла без расширения.
 
-## Файлы и таблицы назначения
+| XLSX образца | CSV и номера | Промежуточная таблица | Назначение |
+|---|---|---|---|
+| Products_import.xlsx | products.csv, 2–6 | stg_products | category, subcategory, manufacturer, product |
+| Sizes_import.xlsx | sizes.csv, 2–3 | stg_sizes | size |
+| Stock_Items_import.xlsx | stock.csv, 2–11 | stg_stock | stock_item |
+| Users_import.xlsx | users.csv, 2–3 | stg_users | app_role, customer |
+| Orders_import.xlsx | orders.csv, 2 | stg_orders | sales_order, order_line |
 
-| CSV | Строк данных | Поля CSV (явный список при импорте) | stg_таблица | Предметные таблицы |
-| --- | --- | --- | --- | --- |
-| products.csv | 5 | category,subcategory,image_path,name,manufacturer,description,composition,price | stg_products | category, subcategory, manufacturer, product |
-| sizes.csv | 2 | label | stg_sizes | size |
-| stock.csv | 10 | name,manufacturer,size,available | stg_stock | stock_item |
-| users.csv | 2 | last_name,first_name,patronymic,login,role | stg_users | app_role, customer |
-| orders.csv | 1 | order_id,ordered_at,full_name,category,name,manufacturer,size,quantity,unit_price | stg_orders | sales_order, order_line |
+| Файл | Заголовок в карте XLSX | Поле CSV | Запись или поиск в базе |
+|---|---|---|---|
+| products | Категория | category | category.name, «Форма» |
+| products | Подкатегория | subcategory | subcategory.name в пределах категории |
+| products | Изображение | image_path | product.image_path, в наборе пусто |
+| products | Наименование товара | name | product.name |
+| products | Производство | manufacturer | manufacturer.name и ссылка product.manufacturer_id |
+| products | Описание | description | product.description |
+| products | Состав | composition | product.composition |
+| products | Цена | price | product.price, DECIMAL(12,2) |
+| sizes | Размер | label | size.label, строки «140» и «146» |
+| stock | Наименование товара | name | первая часть поиска product |
+| stock | Производство | manufacturer | вторая часть поиска product |
+| stock | Размер | size | size.label даёт size_id |
+| stock | Количество доступное для заказа | available | stock_item.available, целое |
+| users | Фамилия | last_name | customer.last_name |
+| users | Имя | first_name | customer.first_name |
+| users | Отчество | patronymic | customer.patronymic, допускается пустая строка |
+| users | Логин | login | customer.login |
+| users | Роль | role | app_role.name и ссылка customer.role_id |
+| orders | Номер заказа | order_id | sales_order.order_id и order_line.order_id |
+| orders | Дата заказа | ordered_at | sales_order.ordered_at, YYYY-MM-DD HH:MM:SS |
+| orders | ФИО | full_name | однозначный поиск customer по ФИО с пробелами |
+| orders | Категория | category | сверка с категорией модели |
+| orders | Наименование товара | name | поиск модели |
+| orders | Производство | manufacturer | уточнение производителя модели |
+| orders | Размер | size | вместе с моделью даёт order_line.item_id |
+| orders | Количество | quantity | order_line.quantity |
+| orders | Цена за единицу | unit_price | order_line.unit_price, DECIMAL(12,2) |
 
-Поля source_file и source_row в список столбцов не входят: их заполняет СУБД.
+## Пример пути записи
 
-## Контроль преобразований
+В записи 2 файла orders.csv указан заказ № 1 от 01.09.2026 10:00:00. ФИО Иванов Иван Иванович соответствует логину client из users.csv, запись 2. «Жакет школьный» производителя «Учебная фабрика» найден в products.csv, запись 2. Маркировка 140 соответствует sizes.csv, запись 2. У этой позиции в stock.csv, запись 2, остаток 5. Заказ содержит одну единицу по 106,00. Загрузка истории повторно не списывает товар.
 
-5 моделей, 2 маркировки, 10 размерных позиций, 2 клиента, 1 строка одного заказа. Сумма остатков из stg_stock — 19. Историческая сумма — 106 (historical_order_total из context.json); она вычисляется из quantity × unit_price в orders.csv, а не из текущего прайса.
-
-Справочники категорий, подкатегорий, производителей и ролей получаются из уникальных значений. Строки orders.csv с одним номером дают один sales_order; каждая исходная строка сохраняется в order_line. Размерная позиция сопоставляется по модели, производителю и маркировке. ФИО заказа («Иванов Иван Иванович») определяет ровно одного клиента.
-
-## Исправления
-
-Диагностика `stg_stock LEFT JOIN stg_products` вернула пустой результат: в наборе варианта 06 несовпадающих названий, неразрывных пробелов и сокращённых названий нет. Исправления перед переносом не потребовались, исходные CSV не изменялись.
+Подкатегория «Основной ассортимент» принадлежит категории «Форма». Повторяющиеся справочные значения становятся одной записью. Каждому отдельному номеру заказа соответствует один заголовок. В данном наборе одна исходная строка даёт один заголовок и одну позицию заказа. Несовпадений исходных названий нет.

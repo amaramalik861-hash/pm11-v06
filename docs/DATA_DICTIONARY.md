@@ -1,43 +1,60 @@
-# Словарь полей · вариант 06 «Магазин школьной формы»
+# Словарь данных магазина школьной формы
 
-БД: `pm11_v06`, сопоставление `utf8mb4_bin`, движок InnoDB. PK — первичный ключ; FK — внешний ключ. Полные типы и ограничения — в `sql/01_schema.sql`.
+Все таблицы используют InnoDB и utf8mb4_bin. PK обозначает первичный ключ, FK — внешний ключ. В предметных таблицах все поля обязательны (NOT NULL). Для image_path и patronymic по умолчанию используется пустая строка. Если из CSV не получены описание или состав, при загрузке также записывается пустая строка. Тип всех идентификаторов в этом разделе — BIGINT. Одиночные PK получают AUTO_INCREMENT, при импорте заголовка заказа сохраняется номер из CSV.
 
-## category — Категория
-category_id — PK, BIGINT AUTO_INCREMENT; name — VARCHAR(120), уникальное непустое название (CHECK TRIM(name)<>''). В наборе одна категория: «Форма».
+## Справочники
 
-## subcategory — Подкатегория
-subcategory_id — PK; category_id — FK → category, ON DELETE RESTRICT; name — VARCHAR(120). Пара category_id,name уникальна. В наборе: «Основной ассортимент».
+| Таблица | Первичный ключ | Поля и ограничения |
+|---|---|---|
+| category | category_id | name VARCHAR(120), уникальное непустое название категории «Форма» |
+| subcategory | subcategory_id | category_id FK на category, name VARCHAR(120) — «Основной ассортимент». Уникальна пара (category_id, name) |
+| manufacturer | manufacturer_id | name VARCHAR(120), уникальное наименование «Учебная фабрика» |
+| size | size_id | label VARCHAR(30), уникальная маркировка «140» или «146». Значение хранится как строка |
+| app_role | role_id | name VARCHAR(80), уникальное название роли «Клиент». Роль не предоставляет права на сервере |
 
-## manufacturer — Производитель
-manufacturer_id — PK; name — VARCHAR(120), уникальное. В наборе: «Учебная фабрика».
+## Каталог и склад
 
-## size — Маркировка (ростовка)
-size_id — PK; label — VARCHAR(30), уникальная строковая маркировка. В наборе ростовки школьной формы «140» и «146» хранятся строками, а не числами: в других областях встречаются буквенные размеры.
+| Таблица и поле | Тип | Значение и правило |
+|---|---|---|
+| product.product_id | BIGINT | PK модели |
+| product.subcategory_id | BIGINT | FK на subcategory |
+| product.manufacturer_id | BIGINT | FK на manufacturer |
+| product.name | VARCHAR(200) | Название модели. Уникально в пределах производителя |
+| product.image_path | VARCHAR(255) | Относительный путь, для пяти моделей пуст |
+| product.description | TEXT | Описание назначения и свойств |
+| product.composition | TEXT | Состав материала |
+| product.price | DECIMAL(12,2) | Действующая цена, строго больше нуля |
+| stock_item.item_id | BIGINT | PK складской позиции |
+| stock_item.product_id | BIGINT | FK на product |
+| stock_item.size_id | BIGINT | FK на size. Пара (product_id, size_id) уникальна |
+| stock_item.available | INT | Остаток в штуках, не меньше нуля |
 
-## product — Модель формы
-product_id — PK; subcategory_id → subcategory и manufacturer_id → manufacturer (FK, RESTRICT). name — VARCHAR(200) модель («Жакет школьный», «Жилет школьный» и их варианты); image_path — относительный путь к изображению или пустая строка; description, composition — TEXT; price — текущая положительная цена DECIMAL(12,2), CHECK(price>0). Пара name,manufacturer_id уникальна.
+## Клиенты и история
 
-## stock_item — Размерная позиция
-item_id — PK; product_id → product и size_id → size (FK, RESTRICT); available — INT, неотрицательный остаток, CHECK(available>=0). Пара product_id,size_id уникальна: одна модель в одной ростовке имеет один остаток.
+| Таблица и поле | Тип | Значение и правило |
+|---|---|---|
+| customer.customer_id | BIGINT | PK клиента |
+| customer.login | VARCHAR(80) | Уникальный логин исходной системы |
+| customer.last_name | VARCHAR(80) | Фамилия |
+| customer.first_name | VARCHAR(80) | Имя |
+| customer.patronymic | VARCHAR(80) | Отчество при наличии |
+| customer.role_id | BIGINT | FK на app_role |
+| sales_order.order_id | BIGINT | PK, номер заказа 1 из orders.csv |
+| sales_order.customer_id | BIGINT | FK на customer |
+| sales_order.ordered_at | DATETIME | Время заказа из источника, по умолчанию CURRENT_TIMESTAMP |
+| order_line.order_id | BIGINT | FK на sales_order, первая часть PK |
+| order_line.item_id | BIGINT | FK на stock_item, вторая часть PK |
+| order_line.quantity | INT | Количество в штуках, строго больше нуля |
+| order_line.unit_price | DECIMAL(12,2) | Цена единицы при покупке, строго больше нуля |
 
-## app_role — Роль клиента в исходной системе
-role_id — PK; name — VARCHAR(80), уникальное («Клиент»). Это роль предметной области, а не учётная запись сервера СУБД.
+## Зависимости и удаление
 
-## customer — Клиент
-customer_id — PK; login — VARCHAR(80), уникальный; last_name, first_name — фамилия и имя; patronymic — отчество или пустая строка; role_id → app_role (FK, RESTRICT). Пароля клиента в исходниках нет.
+В третьей нормальной форме признак зависит от ключа своей сущности. Категорию модели определяет подкатегория. Название производителя зависит только от manufacturer_id. Повторять эти сведения в product не требуется. Один жакет имеет остаток 5 в размере 140 и 3 в размере 146. Поэтому available зависит от всей пары модели и размера. Сведения о покупателе относятся к customer, дата и покупатель заказа зависят от order_id, а количество и цена покупки относятся к паре заказа и позиции.
 
-## sales_order — Исторический заказ
-order_id — PK, номер из orders.csv; customer_id → customer (FK, RESTRICT); ordered_at — DATETIME. Общая сумма заказа не хранится, а вычисляется из строк (представление order_totals).
-
-## order_line — Историческая строка заказа
-order_id → sales_order (ON DELETE CASCADE) и item_id → stock_item (ON DELETE RESTRICT) образуют составной PK. quantity — INT, CHECK(quantity>0); unit_price — DECIMAL(12,2), CHECK(unit_price>0) — цена покупки, зафиксированная в момент заказа и не зависящая от текущей product.price.
-
-## Где хранится цена
-- Текущая цена прайса — `product.price`.
-- Цена совершённой покупки — `order_line.unit_price`. Изменение `product.price` не пересчитывает историю (проверено опытом с ROLLBACK: 106.00 → 123.00 → 106.00, history_total всё время 106.00).
+Восемь внешних ключей с ON DELETE RESTRICT защищают используемые записи. Единственный ON DELETE CASCADE удаляет строки order_line вместе с заголовком sales_order. При этом остатки не меняются. Представление catalog объединяет позиции с карточками моделей и справочниками. order_totals вычисляет SUM(quantity × unit_price) по номеру заказа. Изменение прайса не пересчитывает историю.
 
 ## Промежуточный слой и журнал
-Пять stg_таблиц (stg_products, stg_sizes, stg_stock, stg_users, stg_orders) повторяют поля CSV как TEXT до проверки. source_file — имя исходного CSV (значение по умолчанию); source_row — номер исходной записи с учётом заголовка, начинается с 2 (AUTO_INCREMENT=2). import_issue хранит source_file, source_row, issue_code, reason, disposition, old_value, new_value; PK(source_file,source_row,issue_code). Одна строка может иметь несколько причин; число отклонённых записей считают по различным координатам.
 
-## Правила удаления
-RESTRICT сохраняет используемые справочники, модели, позиции и клиентов. CASCADE действует только от заголовка заказа к его строкам и не возвращает остатки.
+Исходные поля пяти таблиц stg_products, stg_sizes, stg_stock, stg_users и stg_orders перечислены в [карте](INPUT_MAPPING.md). Для них допускается NULL до проверки. Служебные поля обязательны. source_file VARCHAR(80) получает имя CSV по умолчанию. source_row BIGINT UNSIGNED — PK с AUTO_INCREMENT от 2. Заголовок занимает первую запись.
+
+В import_issue составной PK включает source_file VARCHAR(80), source_row BIGINT UNSIGNED и issue_code VARCHAR(40). Для проверки всего файла номер 1 относится к заголовку. reason TEXT хранит причину, disposition VARCHAR(20) — решение, по умолчанию «отклонено». Эти поля обязательны. old_value и new_value имеют тип TEXT, допускают NULL при отсутствии автоматической замены. Для подсчёта строк берутся различные пары файла и номера, для подсчёта причин — все записи журнала.
