@@ -1,13 +1,40 @@
 {
-    "variant": "06",
-    "product": {"expected": 5, "actual": 5},
-    "size": {"expected": 2, "actual": 2},
-    "stock_item": {"expected": 10, "actual": 10},
-    "customer": {"expected": 2, "actual": 2},
-    "sales_order": {"expected": 1, "actual": 1},
-    "order_line": {"expected": 1, "actual": 1},
-    "stock_total": {"expected": 19, "actual": 19},
-    "historical_total": {"expected": 106.00, "actual": 106.00},
-    "rejected_rows": {"expected": 0, "actual": 0},
-    "explanation": "Все значения совпали с context.json варианта 06 и с суммой остатков из stg_stock (19), записанной до переноса. Диагностика связей не нашла несовпадений названий, поэтому исправления в 03_import.sql не выполнялись и import_issue после принятого импорта пуст. Одна строка orders.csv даёт один sales_order и одну order_line, поэтому число строк и заказов совпадает. На проверочной копии pm11_check_v06 две внесённые ошибки дали три записи журнала по координатам stock.csv:2 и orders.csv:2 (stock_link, order_item, quantity_price) — см. rejections-before.csv; после восстановления значений повтор import_checked() принят, rejected_now = 0. Расхождений нет."
+  "variant": "06",
+  "product": {
+    "expected": 5,
+    "actual": 5
+  },
+  "size": {
+    "expected": 2,
+    "actual": 2
+  },
+  "stock_item": {
+    "expected": 10,
+    "actual": 10
+  },
+  "customer": {
+    "expected": 2,
+    "actual": 2
+  },
+  "sales_order": {
+    "expected": 1,
+    "actual": 1
+  },
+  "order_line": {
+    "expected": 1,
+    "actual": 1
+  },
+  "stock_total": {
+    "expected": 19,
+    "actual": 19
+  },
+  "historical_total": {
+    "expected": 106.0,
+    "actual": 106
+  },
+  "rejected_rows": {
+    "expected": 0,
+    "actual": 0
+  },
+  "explanation": "Все показатели совпали. Одна строка orders.csv образует один заказ. Сумма 19 получена из stock.csv и stg_stock до переноса. История равна 1 × 106,00. Исходные данные не требовали исправлений. После приёма отклонённых записей нет."
 }
